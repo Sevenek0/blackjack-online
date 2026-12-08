@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Blackjack ze znajomymi</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: kasyno wieczorem, luźno, dla znajomych
+   IDEA: prawdziwy stół — sukno, łuk krupiera, boksy graczy z saldem
+   PICTURE: stół z kartami na górze, sterowanie pod nim
+   COLOUR/TYPE: zielone sukno, złoto, czerwień; Oswald + Inter
+   LAYOUT: pasek kto jest, stół, panel akcji, krótka instrukcja */
+:root{color-scheme:dark;--bg:#0a2a1c;--felt:#0f5a37;--felt2:#0c4a2d;--gold:#e0b84f;--ink:#f3efe2;--mut:#b9c9bd;--red:#e0304a;--card:#fffdf7;--win:#5be08a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Oswald,Impact,sans-serif}
+button,input{font:inherit}
+button{min-height:44px;border-radius:10px;border:1px solid rgba(224,184,79,.5);background:#12402a;color:var(--ink);padding:0 16px;cursor:pointer}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.pri{background:var(--gold);color:#1d1606;border:0;font-weight:600}
+.band{padding:clamp(16px,3vw,36px) max(4vw,12px);max-width:1240px;margin:0 auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:baseline;justify-content:space-between}
+header h1{margin:0;font-size:clamp(28px,5vw,42px);line-height:1.05;color:var(--gold)}
+.status{font-size:14px;color:var(--mut)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#777;margin-right:6px;vertical-align:1px}.dot.on{background:var(--win)}
+.people{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.chip{font-size:13px;padding:3px 10px;border-radius:99px;background:rgba(255,255,255,.07);border:1px solid rgba(224,184,79,.25)}
+.chip.h{border-color:var(--gold);color:var(--gold)}
+.table{margin-top:14px;background:radial-gradient(ellipse at 50% 0%,#17784a 0%,var(--felt) 45%,var(--felt2) 100%);border:10px solid #5a3a1d;border-radius:28px 28px 180px 180px/28px 28px 90px 90px;box-shadow:inset 0 0 0 2px rgba(224,184,79,.35),inset 0 10px 40px rgba(0,0,0,.35),0 18px 40px rgba(0,0,0,.45);padding:18px clamp(10px,3vw,30px) 46px}
+.dealer{max-width:520px;margin:0 auto;text-align:center}
+.lbl{font:700 18px Oswald,sans-serif}
+.tot{font:700 22px Oswald,sans-serif;color:var(--gold);white-space:nowrap;margin-left:8px}
+.tot.bust{color:var(--red)}.tot.bj{color:var(--win)}
+.cards{display:flex;flex-wrap:wrap;gap:6px;min-height:84px;align-items:center;justify-content:center;margin-top:6px}
+.c{width:56px;height:80px;border-radius:7px;background:var(--card);color:#161616;box-shadow:0 3px 6px rgba(0,0,0,.4);display:grid;grid-template-rows:auto 1fr;padding:4px 6px;font:700 18px/1 Oswald,sans-serif;text-align:left;animation:pop .25s ease-out}
+.c.r{color:#c4122f}.c b{align-self:center;justify-self:center;font-size:26px}
+.c.back{background:repeating-linear-gradient(45deg,#8e1b2c 0 6px,#a8273a 6px 12px);border:3px solid #fff}
+@keyframes pop{from{transform:translateY(-12px) scale(.9);opacity:0}}
+.arc{text-align:center;color:rgba(224,184,79,.75);font:600 12px/1.3 Oswald,sans-serif;letter-spacing:.08em;margin:10px 0 14px}
+.msg{text-align:center;font-weight:600;color:#ffd36b;min-height:1.5em}
+.seats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px;margin-top:14px}
+.seat{border:2px dashed rgba(224,184,79,.35);border-radius:16px;padding:10px;text-align:center}
+.seat.turn{border:2px solid var(--gold);background:rgba(224,184,79,.1);box-shadow:0 0 18px rgba(224,184,79,.3)}
+.seat.mine .lbl::after{content:" (ty)";color:var(--gold);font-weight:500}
+.meta{font-size:13px;color:var(--mut)}
+.res{margin-top:6px;padding:5px 8px;border-radius:8px;font-weight:600;font-size:14px}
+.res.w{background:rgba(91,224,138,.15);color:var(--win)}.res.l{background:rgba(224,48,74,.15);color:#ff8394}.res.p{background:rgba(255,255,255,.08)}
+.empty{color:rgba(243,239,226,.5);font-size:14px}
+</style>
+<section class="band">
+<header><h1>Blackjack ze znajomymi</h1><div class="status" id="status"><span class="dot"></span>Łączenie ze stołem…</div></header>
+<div class="people" id="people"></div>
+<div class="table">
+  <div class="dealer"><span class="lbl">Krupier</span><span id="dtot"></span><div class="cards" id="dcards"><span class="empty">czeka na rozdanie</span></div></div>
+  <div class="arc">KRUPIER DOBIERA DO 16 · STOI OD 17 · BLACKJACK PŁACI 3:2</div>
+  <div class="msg" id="msg"></div>
+  <div class="seats" id="seats"></div>
+</div>
+</section>
+
+<style>
+.panel{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+.box{background:#0d3524;border:1px solid rgba(224,184,79,.25);border-radius:14px;padding:14px}
+.box h2{margin:0 0 10px;font-size:20px;color:var(--gold)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
+.row label{font-size:14px;color:var(--mut)}
+.row input{min-height:44px;border-radius:10px;border:1px solid rgba(224,184,79,.4);background:#0b3522;color:var(--ink);padding:0 10px;font-size:16px}
+#nick{width:160px}#bet{width:96px}
+.big button{flex:1 1 30%;min-height:56px;font:700 20px Oswald,sans-serif}
+.hint{margin-top:8px;font-size:15px;color:var(--mut)}.hint b{color:#ffd36b}
+@media(max-width:700px){.panel{grid-template-columns:1fr}}
+</style>
+<section class="band panel">
+  <div class="box">
+    <h2>Ty</h2>
+    <div class="row"><label for="nick">Nick</label><input id="nick" maxlength="16" autocomplete="off"><label for="bet">Stawka</label><input id="bet" type="number" min="1" inputmode="numeric" value="50"></div>
+    <div class="row"><button id="sit" class="pri">Usiądź przy stole</button></div>
+    <div class="row big" id="turn"></div>
+  </div>
+  <div class="box">
+    <h2>Stół</h2>
+    <div id="host"></div>
+    <div class="row"><input id="link" readonly aria-label="Link do stołu" style="flex:1 1 220px"><button id="copy">Kopiuj link</button><button id="newt">Nowy prywatny stół</button></div>
+  </div>
+</section>
+
+<style>
+.how{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:8px 32px}
+.how h3{margin:0 0 4px;font-size:20px}.how p,.how li{color:var(--mut);max-width:70ch}.how ol{margin:0;padding-left:20px}
+</style>
+<section class="band how">
+  <div><h3>Jak zagrać ze znajomymi</h3><ol><li>Kliknij „Kopiuj link” i wyślij go znajomym, np. na Discordzie. Bez logowania.</li><li>Każdy wpisuje nick i klika „Usiądź przy stole”.</li><li>Krupier jest automatyczny: rozdanie rusza samo kilka sekund po tym, jak ktoś usiądzie. Na ruch masz 30 sekund.</li><li>„Nowy prywatny stół” robi osobny stół z własnym linkiem.</li></ol></div>
+  <div><h3>Zasady w skrócie</h3><p>Każdy zaczyna z 1000 żetonów. Gracze ruszają się po kolei: dobierz, stop albo podwój (tylko na dwóch kartach). Powyżej 21 to fura. Krupier dobiera do 16 i stoi od 17. Wygrana płaci 1:1, blackjack 3:2, remis zwraca stawkę.</p></div>
+</section>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const R=['A','2','3','4','5','6','7','8','9','10','J','Q','K'],S=['♠','♥','♦','♣'];
+const rk=c=>String(c).slice(0,-1),rv=r=>r==='A'?11:(['J','Q','K'].includes(r)?10:+r||0);
+function val(cs){let t=0,a=0;for(const c of cs){const r=rk(c);t+=rv(r);if(r==='A')a++}while(t>21&&a){t-=10;a--}return{t,soft:a>0,bj:cs.length===2&&t===21}}
+const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
+let id=store.get('bj-id');if(!id||id.length<12){id=Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>b.toString(16).padStart(2,'0')).join('');store.set('bj-id',id)}
+let nick=store.get('bj-nick')||'Gracz'+Math.floor(Math.random()*90+10);
+$('nick').value=nick;$('bet').value=store.get('bj-bet')||50;
+const stol=(new URLSearchParams(location.search).get('stol')||'main').toLowerCase().replace(/[^a-z0-9-]/g,'').slice(0,24)||'main';
+let ws=null,connected=false,sitting=false,G=null,ppl=[],you='',recv=0,retry=0;
+const myBet=()=>Math.max(1,Math.floor(+$('bet').value||1));
+const send=o=>{if(ws&&ws.readyState===1)ws.send(JSON.stringify(o))};
+function connect(){
+  ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws?stol='+encodeURIComponent(stol));
+  ws.onopen=()=>{connected=true;retry=0;send({t:'hello',id,nick,sit:sitting,bet:myBet()});render()};
+  ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(_){return}if(m.t==='state'){G=m.g;ppl=Array.isArray(m.ppl)?m.ppl:[];you=String(m.you||'');recv=Date.now();render()}};
+  ws.onclose=()=>{connected=false;render();setTimeout(connect,Math.min(8000,1000*2**retry++))};
+}
+
+function card(c){if(c==='?')return'<div class="c back"></div>';const s=String(c).slice(-1),r=rk(c);if(!S.includes(s)||!R.includes(r))return'<div class="c back"></div>';return`<div class="c${s==='♥'||s==='♦'?' r':''}"><span>${r}</span><b>${s}</b></div>`}
+function tot(cs,hidden){if(!cs||!cs.length)return'';if(hidden)return`<span class="tot">pokazuje ${val([cs[0]]).t}</span>`;const v=val(cs);if(v.bj)return'<span class="tot bj">Blackjack</span>';if(v.t>21)return`<span class="tot bust">${v.t} · fura</span>`;return`<span class="tot">${v.soft&&v.t<21?'miękkie ':''}${v.t}</span>`}
+const secs=()=>G&&G.in?Math.max(0,Math.ceil((G.in-(Date.now()-recv))/1000)):0;
+function render(){
+  $('status').innerHTML=connected?`<span class="dot on"></span>Stół „${esc(stol)}” · połączono`:'<span class="dot"></span>Łączenie z serwerem…';
+  $('people').innerHTML=ppl.map(p=>`<span class="chip">${esc(p.n)}${p.sit?' · przy stole':''}</span>`).join('');
+  const v=G,vs=v&&Array.isArray(v.s)?v.s:[],d=v&&Array.isArray(v.d)?v.d:[];
+  $('dcards').innerHTML=d.length?d.map(card).join(''):'<span class="empty">czeka na rozdanie</span>';
+  $('dtot').innerHTML=tot(d,v&&v.hide);
+  $('msg').textContent=v?String(v.m||''):'';
+  $('seats').innerHTML=vs.map((x,i)=>{const cs=Array.isArray(x.c)?x.c:[];return`<div class="seat${v.ph==='play'&&i===v.t?' turn':''}${x.p===you?' mine':''}"><span class="lbl">${esc(x.n)}</span>${tot(cs)}<div class="meta">saldo ${esc(x.$)} · stawka ${esc(x.b)}</div><div class="cards">${cs.length?cs.map(card).join(''):'<span class="empty">czeka</span>'}</div>${x.r?`<div class="res ${x.w==='w'?'w':x.w==='l'?'l':'p'}">${esc(x.r)}</div>`:''}</div>`}).join('')||'<p class="empty" style="text-align:center">Nikt jeszcze nie siedzi.</p>';
+  $('sit').textContent=sitting?'Wstań od stołu':'Usiądź przy stole';
+  const cur=v&&v.ph==='play'?vs[v.t]:null,myTurn=!!(cur&&cur.p===you);
+  const canDbl=myTurn&&Array.isArray(cur.c)&&cur.c.length===2&&+cur.$>=+cur.b*2;
+  const k1=(myTurn?'t':'')+(canDbl?'d':'');
+  if($('turn').dataset.k!==k1){$('turn').dataset.k=k1;$('turn').innerHTML=myTurn?`<button class="pri" data-a="hit">Dobierz</button><button data-a="stand">Stop</button><button data-a="dbl"${canDbl?'':' disabled'}>Podwój</button>`:''}
+  let h;
+  if(!v)h='<p class="hint">Łączenie ze stołem…</p>';
+  else if(v.ph==='play')h=myTurn?`<p class="hint"><b>Twój ruch!</b> Zostało ${secs()} s.</p>`:`<p class="hint">Ruch gracza ${esc(cur?cur.n:'')} — ${secs()} s.</p>`;
+  else if(v.ph==='dealer')h='<p class="hint">Krupier dobiera do 17…</p>';
+  else if(vs.length&&v.in)h=`<p class="hint">Następne rozdanie za <b>${secs()} s</b>. Możesz zmienić stawkę.</p>`;
+  else h='<p class="hint">Usiądź przy stole, a krupier rozda karty.</p>';
+  h+='<p class="hint">Krupier jest automatyczny: dobiera do 16, stoi od 17.</p>';
+  if($('host').innerHTML!==h)$('host').innerHTML=h;
+}
+setInterval(()=>{if(G&&G.in)render()},500);
+
+$('turn').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled)send({t:'act',a:b.dataset.a})});
+$('sit').onclick=()=>{sitting=!sitting;send({t:'me',sit:sitting,nick,bet:myBet()});render()};
+$('nick').addEventListener('change',()=>{nick=$('nick').value.trim().slice(0,16)||'Gracz';$('nick').value=nick;store.set('bj-nick',nick);send({t:'me',nick})});
+$('bet').addEventListener('change',()=>{$('bet').value=myBet();store.set('bj-bet',myBet());send({t:'me',bet:myBet()})});
+const link=location.origin+location.pathname+(stol==='main'?'':'?stol='+stol);
+$('link').value=link;
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('link').value);$('copy').textContent='Skopiowano!'}catch(e){$('link').select()}setTimeout(()=>$('copy').textContent='Kopiuj link',1500)};
+$('newt').onclick=()=>{location.search='?stol='+Math.random().toString(36).slice(2,8)};
+render();connect();
+}
+</script>
+</body>
+</html>
