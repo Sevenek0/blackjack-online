@@ -126,15 +126,16 @@ function connect(){
 
 function card(c){if(c==='?')return'<div class="c back"></div>';const s=String(c).slice(-1),r=rk(c);if(!S.includes(s)||!R.includes(r))return'<div class="c back"></div>';return`<div class="c${s==='♥'||s==='♦'?' r':''}"><span>${r}</span><b>${s}</b></div>`}
 function tot(cs,hidden){if(!cs||!cs.length)return'';if(hidden)return`<span class="tot">pokazuje ${val([cs[0]]).t}</span>`;const v=val(cs);if(v.bj)return'<span class="tot bj">Blackjack</span>';if(v.t>21)return`<span class="tot bust">${v.t} · fura</span>`;return`<span class="tot">${v.soft&&v.t<21?'miękkie ':''}${v.t}</span>`}
+const put=(el,h)=>{if(el._h!==h){el._h=h;el.innerHTML=h}};
 const secs=()=>G&&G.in?Math.max(0,Math.ceil((G.in-(Date.now()-recv))/1000)):0;
 function render(){
   $('status').innerHTML=connected?`<span class="dot on"></span>Stół „${esc(stol)}” · połączono`:'<span class="dot"></span>Łączenie z serwerem…';
-  $('people').innerHTML=ppl.map(p=>`<span class="chip">${esc(p.n)}${p.sit?' · przy stole':''}</span>`).join('');
+  put($('people'),ppl.map(p=>`<span class="chip">${esc(p.n)}${p.sit?' · przy stole':''}</span>`).join(''));
   const v=G,vs=v&&Array.isArray(v.s)?v.s:[],d=v&&Array.isArray(v.d)?v.d:[];
-  $('dcards').innerHTML=d.length?d.map(card).join(''):'<span class="empty">czeka na rozdanie</span>';
-  $('dtot').innerHTML=tot(d,v&&v.hide);
+  put($('dcards'),d.length?d.map(card).join(''):'<span class="empty">czeka na rozdanie</span>');
+  put($('dtot'),tot(d,v&&v.hide));
   $('msg').textContent=v?String(v.m||''):'';
-  $('seats').innerHTML=vs.map((x,i)=>{const cs=Array.isArray(x.c)?x.c:[];return`<div class="seat${v.ph==='play'&&i===v.t?' turn':''}${x.p===you?' mine':''}"><span class="lbl">${esc(x.n)}</span>${tot(cs)}<div class="meta">saldo ${esc(x.$)} · stawka ${esc(x.b)}</div><div class="cards">${cs.length?cs.map(card).join(''):'<span class="empty">czeka</span>'}</div>${x.r?`<div class="res ${x.w==='w'?'w':x.w==='l'?'l':'p'}">${esc(x.r)}</div>`:''}</div>`}).join('')||'<p class="empty" style="text-align:center">Nikt jeszcze nie siedzi.</p>';
+  put($('seats'),vs.map((x,i)=>{const cs=Array.isArray(x.c)?x.c:[];return`<div class="seat${v.ph==='play'&&i===v.t?' turn':''}${x.p===you?' mine':''}"><span class="lbl">${esc(x.n)}</span>${tot(cs)}<div class="meta">saldo ${esc(x.$)} · stawka ${esc(x.b)}</div><div class="cards">${cs.length?cs.map(card).join(''):'<span class="empty">czeka</span>'}</div>${x.r?`<div class="res ${x.w==='w'?'w':x.w==='l'?'l':'p'}">${esc(x.r)}</div>`:''}</div>`}).join('')||'<p class="empty" style="text-align:center">Nikt jeszcze nie siedzi.</p>');
   $('sit').textContent=sitting?'Wstań od stołu':'Usiądź przy stole';
   const cur=v&&v.ph==='play'?vs[v.t]:null,myTurn=!!(cur&&cur.p===you);
   const canDbl=myTurn&&Array.isArray(cur.c)&&cur.c.length===2&&+cur.$>=+cur.b*2;
